@@ -42,8 +42,21 @@ if (buf.readUInt32BE(8) !== 13 || buf.toString("ascii", 12, 16) !== "IHDR") {
 }
 const width = buf.readUInt32BE(16);
 const height = buf.readUInt32BE(20);
+if (width === 0 || height === 0) {
+  fail(`entry.png has zero dimension ${width}x${height}`);
+}
 if (width > MAX_DIM || height > MAX_DIM) {
   fail(`entry.png is ${width}x${height}, over the 1024x1024 limit`);
+}
+
+// IEND trailer: a valid PNG ends with a 12-byte IEND chunk
+// (length 0, type "IEND", CRC 0xAE426082). Reject a truncated file
+// that has a valid header but no terminator.
+const IEND = Buffer.from([
+  0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+]);
+if (!buf.subarray(buf.length - 12).equals(IEND)) {
+  fail("entry.png has no IEND trailer — file may be truncated");
 }
 
 const dest = join(OUT_DIR, "entry.png");
